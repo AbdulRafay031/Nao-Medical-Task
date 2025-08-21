@@ -1,115 +1,98 @@
-import Image from "next/image";
-import { Geist, Geist_Mono } from "next/font/google";
+"use client";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+import { useEffect, useMemo, useRef, useState } from "react";
+import LanguageSelector from "@/components/LanguageSelector";
+import TranscriptBox from "@/components/TranscriptBox";
+import RecorderButton from "@/components/RecorderButton";
+import SpeakButton from "@/components/SpeakButton";
+import { useSpeechRecognition } from "./hooks/useSpeechRecognition";
+import { useTranslator } from "./hooks/useTranslator";
+import { getByUi } from "./utils/languages";
+import { speak } from "./utils/tts";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+export default function Page() {
+  const [inputLang, setInputLang] = useState("Spanish");
+  const [outputLang, setOutputLang] = useState("English");
 
-export default function Home() {
+  const { supported, listening, start, stop, finalText, interimText, setFinalText } =
+    useSpeechRecognition(getByUi(inputLang).bcp47);
+
+  const { ready, error, translate } = useTranslator(inputLang, outputLang);
+
+  const [translated, setTranslated] = useState("");
+  const [isTranslating, setIsTranslating] = useState(false);
+
+  const combinedText = useMemo(
+    () => (finalText + (interimText ? " " + interimText : "")).trim(),
+    [finalText, interimText]
+  );
+
+  // debounce translation
+  const debRef = useRef<NodeJS.Timeout | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    if (!combinedText) {
+      setTranslated("");
+      return;
+    }
+    if (debRef.current) clearTimeout(debRef.current);
+    debRef.current = setTimeout(async () => {
+      setIsTranslating(true);
+      const out = await translate(combinedText);
+      setTranslated(out);
+      setIsTranslating(false);
+    }, 400);
+  }, [combinedText, ready, translate]);
+
+  // reset when language changes
+  useEffect(() => {
+    setFinalText("");
+    setTranslated("");
+  }, [inputLang, outputLang, setFinalText]);
+
+  const handleSpeak = () => speak(translated, getByUi(outputLang).bcp47);
+
   return (
-    <div
-      className={`${geistSans.className} ${geistMono.className} font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20`}
-    >
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
+    <div className="flex flex-col gap-6">
+      {/* Language selectors */}
+      <section className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <LanguageSelector label="Input" value={inputLang} onChange={setInputLang} />
+        <LanguageSelector label="Output" value={outputLang} onChange={setOutputLang} />
+      </section>
+
+      {/* Controls */}
+      <section className="flex items-center gap-3 flex-wrap">
+        <RecorderButton
+          supported={supported}
+          listening={listening}
+          onStart={start}
+          onStop={stop}
         />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/pages/index.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+        <SpeakButton disabled={!translated} onClick={handleSpeak} />
+        <div className="text-xs text-slate-500">
+          {ready ? "✅ Ready" : "⏳ Loading…"}{" "}
+          {isTranslating && <span className="ml-1 animate-pulse">• Translating…</span>}
+          {error && <span className="text-red-600 ml-2">{error}</span>}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+      </section>
+
+      {/* Transcripts */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 p-[1px] shadow-sm">
+          <TranscriptBox
+            title={`🎤 Original (${inputLang})`}
+            text={combinedText}
+            loading={!supported}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
+        </div>
+        <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-100 p-[1px] shadow-sm">
+          <TranscriptBox
+            title={`🌐 Translated (${outputLang})`}
+            text={translated}
+            loading={!ready}
           />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+      </section>
     </div>
   );
 }
