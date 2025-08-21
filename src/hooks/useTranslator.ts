@@ -1,8 +1,6 @@
-// src/hooks/useTranslator.ts
 import { useState, useCallback } from "react";
 
 export function useTranslator(inputLang: string, outputLang: string) {
-  const [ready, setReady] = useState(true); // always ready since backend handles Gemini
   const [error, setError] = useState<string | null>(null);
 
   const translate = useCallback(
@@ -18,20 +16,21 @@ export function useTranslator(inputLang: string, outputLang: string) {
           }),
         });
 
-        const data = await res.json();
+        const data: { translation?: string; error?: string } = await res.json();
         if (!res.ok) {
           throw new Error(data.error || "Translation failed");
         }
 
-        return data.translation;
-      } catch (err: any) {
+        return data.translation ?? "";
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Translation failed";
         console.error("Translation error:", err);
-        setError(err.message || "Translation failed");
+        setError(message);
         return "";
       }
     },
     [inputLang, outputLang]
   );
 
-  return { ready, error, translate };
+  return { ready: true, error, translate };
 }

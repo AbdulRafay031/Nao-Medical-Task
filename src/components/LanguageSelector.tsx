@@ -1,5 +1,5 @@
 "use client";
-import { LANGS } from "@/pages/utils/languages";
+import { LANGS } from "@/utils/languages";
 
 export default function LanguageSelector({
   label, value, onChange,

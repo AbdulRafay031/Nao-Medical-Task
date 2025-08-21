@@ -2,18 +2,40 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// type SR = typeof window extends any ? (window & { webkitSpeechRecognition?: any })["webkitSpeechRecognition"] : any;
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onend: (() => void) | null;
+}
+
+interface SpeechRecognitionEvent extends Event {
+  resultIndex: number;
+  results: SpeechRecognitionResultList;
+}
+
+
+declare global {
+  interface Window {
+    SpeechRecognition: new () => SpeechRecognition;
+    webkitSpeechRecognition: new () => SpeechRecognition;
+  }
+}
 
 export function useSpeechRecognition(langBcp47: string) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [finalText, setFinalText] = useState("");      // committed transcript
-  const [interimText, setInterimText] = useState("");  // live partial
+  const [finalText, setFinalText] = useState("");
+  const [interimText, setInterimText] = useState("");
 
-  const recRef = useRef<any>(null);
+  const recRef = useRef<SpeechRecognition | null>(null);
 
   useEffect(() => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     setSupported(!!SR);
     if (!SR) return;
 
@@ -21,7 +43,8 @@ export function useSpeechRecognition(langBcp47: string) {
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = langBcp47;
-    rec.onresult = (e: any) => {
+
+    rec.onresult = (e: SpeechRecognitionEvent) => {
       let interim = "";
       let final = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -29,9 +52,10 @@ export function useSpeechRecognition(langBcp47: string) {
         if (e.results[i].isFinal) final += tr + " ";
         else interim += tr;
       }
-      if (final) setFinalText(prev => (prev + final).trim());
+      if (final) setFinalText((prev) => (prev + final).trim());
       setInterimText(interim);
     };
+
     rec.onend = () => setListening(false);
     recRef.current = rec;
 

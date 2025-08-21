@@ -1,4 +1,3 @@
-// src/pages/api/translate.ts
 import type { NextApiRequest, NextApiResponse } from "next";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
@@ -9,9 +8,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== "POST") return res.status(405).end();
 
   try {
-    const { text, sourceUi, targetUi } = req.body;
+    const { text, sourceUi, targetUi } = req.body as {
+      text: string;
+      sourceUi: string;
+      targetUi: string;
+    };
 
-    // ✅ Prevent empty inputs
     if (!text || !sourceUi || !targetUi) {
       return res.status(400).json({ error: "Missing input values" });
     }
@@ -21,8 +23,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let result;
     try {
       result = await model.generateContent(prompt);
-    } catch (error: any) {
-      if (error.message.includes("429")) {
+    } catch (error: unknown) {
+      if (error instanceof Error && error.message.includes("429")) {
         console.warn("Rate limit hit. Retrying after delay...");
         await new Promise((r) => setTimeout(r, 22000));
         result = await model.generateContent(prompt);

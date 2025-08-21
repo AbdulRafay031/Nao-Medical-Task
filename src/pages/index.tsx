@@ -5,10 +5,10 @@ import LanguageSelector from "@/components/LanguageSelector";
 import TranscriptBox from "@/components/TranscriptBox";
 import RecorderButton from "@/components/RecorderButton";
 import SpeakButton from "@/components/SpeakButton";
-import { useSpeechRecognition } from "./hooks/useSpeechRecognition";
-import { useTranslator } from "./hooks/useTranslator";
-import { getByUi } from "./utils/languages";
-import { speak } from "./utils/tts";
+import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
+import { useTranslator } from "../hooks/useTranslator";
+import { getByUi } from "../utils/languages";
+import { speak } from "../utils/tts";
 
 export default function Page() {
   const [inputLang, setInputLang] = useState("Spanish");
@@ -27,7 +27,6 @@ export default function Page() {
     [finalText, interimText]
   );
 
-  // debounce translation
   const debRef = useRef<NodeJS.Timeout | null>(null);
   useEffect(() => {
     if (!ready) return;
@@ -44,7 +43,7 @@ export default function Page() {
     }, 400);
   }, [combinedText, ready, translate]);
 
-  // reset when language changes
+  
   useEffect(() => {
     setFinalText("");
     setTranslated("");
